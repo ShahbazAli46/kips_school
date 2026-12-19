@@ -1512,4 +1512,152 @@ class ResultController extends Controller
             'total_students' => count($studentIds)
         ]);
     }
+
+    /**
+     * Generate Award List (Marks Sheet) for a class, filtered by test type, section, gender, and optional subject.
+     */
+    public function getAwardList(Request $request)
+    {
+        $validated = $request->validate([
+            'academy_class_id' => 'required|exists:classes,id',
+            'test_type' => 'nullable|string|in:all,class_test,academy_series',
+            'section_id' => 'nullable',
+            'gender' => 'nullable|string',
+            'subject_id' => 'nullable',
+            'test_category_ids' => 'nullable',
+        ]);
+
+        $classId = $validated['academy_class_id'];
+        $testType = $validated['test_type'] ?? 'all';
+        $sectionId = $validated['section_id'] ?? null;
+        $gender = isset($validated['gender']) ? strtolower(trim($validated['gender'])) : null;
+        $subjectId = $validated['subject_id'] ?? null;
+        $rawCategoryIds = $validated['test_category_ids'] ?? null;
+
+        if ($rawCategoryIds === 'none') {
+            $tests = collect();
+        } else {
+            $testsQuery = Test::with(['test_category:id,name,type,short_name', 'subject:id,name'])
+                ->where('academy_class_id', $classId)
+                ->orderBy('date', 'asc')
+                ->orderBy('id', 'asc');
+
+            if ($testType && $testType !== 'all') {
+                $testsQuery->whereHas('test_category', function ($q) use ($testType) {
+                    $q->where('type', $testType);
+                });
+            }
+
+            if ($rawCategoryIds !== null && $rawCategoryIds !== '' && $rawCategoryIds !== 'all') {
+                $catIds = is_array($rawCategoryIds)
+                    ? $rawCategoryIds
+                    : explode(',', (string) $rawCategoryIds);
+                $catIds = array_values(array_filter(array_map('intval', $catIds), fn ($id) => $id > 0));
+                if (!empty($catIds)) {
+                    $testsQuery->whereIn('test_category_id', $catIds);
+                }
+            }
+
+            if ($sectionId && $sectionId !== 'all') {
+                $testsQuery->where(function ($q) use ($sectionId) {
+                    $q->where('section_id', $sectionId)->orWhereNull('section_id');
+                });
+            }
+
+            if ($subjectId && $subjectId !== 'all') {
+                $testsQuery->where('subject_id', $subjectId);
+            }
+
+            $tests = $testsQuery->get();
+        }
+
+        $studentsQuery = \App\Models\User::with(['major:id,name', 'section:id,name'])
+            ->where('role_id', 3)
+            ->where('class_id', $classId)
+            ->where('is_active', 1)
+            ->whereNull('deleted_at');
+
+        if ($sectionId && $sectionId !== 'all') {
+            $studentsQuery->where('section_id', $sectionId);
+        }
+
+        if ($gender && $gender !== 'all') {
+            $studentsQuery->where(function ($q) use ($gender) {
+                if (in_array($gender, ['male', 'm', 'boy', 'boys'])) {
+                    $q->whereRaw('LOWER(gender) IN (?, ?, ?, ?)', ['male', 'm', 'boy', 'boys']);
+                } elseif (in_array($gender, ['female', 'f', 'girl', 'girls'])) {
+                    $q->whereRaw('LOWER(gender) IN (?, ?, ?, ?)', ['female', 'f', 'girl', 'girls']);
+                } else {
+                    $q->whereRaw('LOWER(gender) = ?', [$gender]);
+                }
+            });
+        }
+
+        if ($subjectId && $subjectId !== 'all') {
+            $associatedMajorIds = DB::table('major_subject')
+                ->where('subject_id', $subjectId)
+                ->pluck('major_id')
+                ->toArray();
+            if (!empty($associatedMajorIds)) {
+                $studentsQuery->whereIn('major_id', $associatedMajorIds);
+            }
+        }
+
+        $students = $studentsQuery
+            ->orderByRaw('CASE WHEN roll_number IS NULL THEN 1 ELSE 0 END')
+            ->orderByRaw('CAST(roll_number AS UNSIGNED) ASC')
+            ->orderBy('name', 'asc')
+            ->get();
+
+        $testIds = $tests->pluck('id')->toArray();
+        $marksByStudent = empty($testIds)
+            ? collect()
+            : \App\Models\TestMark::whereIn('test_id', $testIds)->get()->groupBy('student_id');
+
+        $studentsOut = $students->map(function ($student) use ($marksByStudent, $tests) {
+            $studentMarks = $marksByStudent->get($student->id, collect())->keyBy('test_id');
+            $marks = [];
+            foreach ($tests as $test) {
+                $mark = $studentMarks->get($test->id);
+                $marks[$test->id] = $mark ? [
+                    'obtained_marks' => $mark->obtained_marks !== null ? (float) $mark->obtained_marks : null,
+                    'is_absent' => (bool) $mark->is_absent,
+                    'grade' => $mark->grade,
+                ] : null;
+            }
+
+            $regNo = 'KIPS-' . str_pad((string) $student->id, 4, '0', STR_PAD_LEFT);
+            $rollNo = $student->roll_number
+                ? (string) $student->roll_number
+                : $regNo;
+
+            return [
+                'id' => $student->id,
+                'reg_no' => $regNo,
+                'roll_no' => $rollNo,
+                'name' => $student->name,
+                'father_name' => $student->father_name ?? '',
+                'group' => $student->major?->name ?? '-',
+                'section' => $student->section?->name ?? '-',
+                'gender' => $student->gender ?? '',
+                'marks' => $marks,
+            ];
+        })->values();
+
+        return response()->json([
+            'tests' => $tests->map(function ($t) {
+                return [
+                    'id' => $t->id,
+                    'title' => $t->title,
+                    'date' => $t->date,
+                    'total_marks' => (float) $t->total_marks,
+                    'subject_id' => $t->subject_id,
+                    'subject_name' => $t->subject?->name ?? '',
+                    'category_name' => $t->test_category?->name ?? '',
+                    'category_type' => $t->test_category?->type ?? '',
+                ];
+            })->values(),
+            'students' => $studentsOut,
+        ]);
+    }
 }

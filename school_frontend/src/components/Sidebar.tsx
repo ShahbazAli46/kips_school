@@ -100,6 +100,7 @@ export const adminMenu: NavItem[] = [
       { label: "Marks Entry", href: "/dashboard/marks-entry" },
       { label: "Results", href: "/dashboard/results" },
       { label: "Result Summary", href: "/dashboard/results/summary" },
+      { label: "Award List", href: "/dashboard/award-list" },
     ],
   },
   {
@@ -283,6 +284,7 @@ export const coordinatorMenu: NavItem[] = [
       { label: "Marks Entry", href: "/dashboard/marks-entry" },
       { label: "Results", href: "/dashboard/results" },
       { label: "Result Summary", href: "/dashboard/results/summary" },
+      { label: "Award List", href: "/dashboard/award-list" },
     ],
   },
   {
