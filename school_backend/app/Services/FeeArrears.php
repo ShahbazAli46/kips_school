@@ -102,9 +102,21 @@ class FeeArrears
             $oneTimeDue = (float) ($student->pending_amount ?: 0);
         }
 
-        // Pooled credit: cash minus what was written into non-tuition fee items is
-        // tuition-creditable; tuition items written without cash (imported data) count too.
-        $credit = max($cash + $discount - $nonTuitionPaidAll, $tuitionPaid);
+        // Separate cash allocated via fee_payment_items from imported paid_amount on fee items
+        $paymentIds = $payments->pluck('id')->filter()->values();
+        $allocatedItems = $paymentIds->isEmpty()
+            ? collect()
+            : \App\Models\FeePaymentItem::whereIn('fee_payment_id', $paymentIds)->get();
+        $cashAllocatedToTuition = (float) $allocatedItems->where('head_key', 'tuition_fee')->sum('amount_paid');
+        $cashAllocatedToNonTuition = (float) $allocatedItems
+            ->filter(fn ($pi) => $pi->head_key !== 'tuition_fee' && $pi->head_key !== 'other')
+            ->sum('amount_paid');
+
+        // Any paid_amount written directly to tuition_fee without a matching fee_payment_item
+        $importedTuitionPaid = max(0, $tuitionPaid - $cashAllocatedToTuition);
+
+        // Pooled credit: cash not used for non-tuition items + imported tuition credit
+        $credit = max(0, $cash + $discount - $cashAllocatedToNonTuition) + $importedTuitionPaid;
         $creditTotal = $credit + $oneTimePaid;
 
         $total = max(0, $tuitionDue + $oneTimeDue - $creditTotal);

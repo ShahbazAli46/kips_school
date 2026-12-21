@@ -901,6 +901,7 @@ export default function FeesPage() {
   const [confirmReceiveTarget, setConfirmReceiveTarget] = useState<{student: any, amount: number} | null>(null);
   const [isReceivingFull, setIsReceivingFull] = useState(false);
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
+  const [dropdownPos, setDropdownPos] = useState<{ top: number; right: number } | null>(null);
 
   const [isExtraChargesModalOpen, setIsExtraChargesModalOpen] = useState(false);
   const [extraChargesSuccessToast, setExtraChargesSuccessToast] = useState<string | null>(null);
@@ -1462,7 +1463,17 @@ export default function FeesPage() {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setOpenDropdownId(openDropdownId === s.id ? null : s.id);
+                                if (openDropdownId === s.id) {
+                                  setOpenDropdownId(null);
+                                  setDropdownPos(null);
+                                } else {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  setDropdownPos({
+                                    top: rect.bottom + 6,
+                                    right: Math.max(8, window.innerWidth - rect.right),
+                                  });
+                                  setOpenDropdownId(s.id);
+                                }
                               }}
                               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition border cursor-pointer ${
                                 openDropdownId === s.id
@@ -1485,7 +1496,8 @@ export default function FeesPage() {
 
                             {openDropdownId === s.id && (
                               <div 
-                                className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-xl shadow-2xl border border-gray-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right text-left"
+                                style={dropdownPos ? { top: dropdownPos.top, right: dropdownPos.right } : undefined}
+                                className="fixed w-52 bg-white rounded-xl shadow-2xl border border-gray-200 py-1.5 z-[9999] animate-in fade-in zoom-in-95 duration-150 origin-top-right text-left"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {/* 1. Receive Full / Total Payable */}
