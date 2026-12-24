@@ -2002,7 +2002,7 @@ export default function FeesPage() {
           student={fineTarget}
           onClose={() => setFineTarget(null)}
           onSaved={() => {
-            showToast("Fine added to student's extra charges.");
+            setExtraChargesSuccessToast("Fine added to student's extra charges.");
             fetchData();
           }}
         />
