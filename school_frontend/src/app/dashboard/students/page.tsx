@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
+import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import { useSearchParams, useRouter } from "next/navigation";
 import DashboardLayout from "@/components/DashboardLayout";
 import { 
@@ -359,6 +360,7 @@ function SubjectEnrollmentModal({ student, onClose, onSuccess }: { student: Stud
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [entries, setEntries] = useState<Record<number, EnrollmentEntry>>({});
   const [loading, setLoading] = useState(true);
+  useScrollRestoration("students", !loading);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 

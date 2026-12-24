@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
+import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import { useRouter, useSearchParams } from "next/navigation";
 import DashboardLayout from "@/components/DashboardLayout";
 import CustomDropdown from "@/components/CustomDropdown";
@@ -77,6 +78,8 @@ function ResultsContent() {
   const roundsParam = searchParams.get("rounds");
 
   // Derive selectedRounds directly from searchParams and availableRounds to eliminate setState inside useEffect loops
+  useScrollRestoration("results", true);
+
   const selectedRounds = useMemo(() => {
     if (roundsParam === "none") return [];
     if (roundsParam) {

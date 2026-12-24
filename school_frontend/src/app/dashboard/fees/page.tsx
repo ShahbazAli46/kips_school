@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/DashboardLayout";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -1069,6 +1070,7 @@ export default function FeesPage() {
   const [payments, setPayments] = useState<FeePayment[]>([]);
   
   const [loading, setLoading] = useState(true);
+  useScrollRestoration("fees", !loading && students.length > 0);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filterClassId, setFilterClassId] = useState<number | "">("");
