@@ -576,7 +576,7 @@ function ManageStudentsPageContent() {
   const { data: sections = [] } = useGetSectionsQuery();
   const { data: sessions = [] } = useGetAcademicSessionsQuery();
 
-  const { data: stuData, isFetching: loading, refetch: refetchStudents } = useGetStudentsQuery({
+  const { data: stuData, isLoading: loading, refetch: refetchStudents } = useGetStudentsQuery({
     page: currentPage,
     search,
     classId: filterClassId,
