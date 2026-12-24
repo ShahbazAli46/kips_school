@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -1069,6 +1070,7 @@ export default function FeesPage() {
   const [sections, setSections] = useState<Section[]>([]);
   const [payments, setPayments] = useState<FeePayment[]>([]);
   
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(true);
   useScrollRestoration("fees", !loading && students.length > 0);
   const [search, setSearch] = useState("");
@@ -1148,19 +1150,16 @@ export default function FeesPage() {
   }, []);
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const query = new URLSearchParams({
-        page: currentPage.toString(),
-        search: debouncedSearch,
-        class_id: filterClassId.toString(),
-        section_id: filterSectionId.toString(),
-        status: filterStatus,
-        month: monthStr
-      }).toString();
-
-      const resBalances = await fetch(`${API}/fees/balances?${query}`, { headers: getAuthHeaders() });
-      const balancesData = await resBalances.json();
+    const cacheKey = [
+      "fees-balances",
+      monthStr,
+      currentPage,
+      debouncedSearch,
+      filterClassId,
+      filterSectionId,
+      filterStatus,
+    ];
+    const applyBalances = (balancesData: any) => {
       if (balancesData && balancesData.data) {
         setStudents(balancesData.data);
         setLastPage(balancesData.last_page);
@@ -1174,12 +1173,36 @@ export default function FeesPage() {
         setTotalStudents(0);
         setStats({ expected: 0, received: 0, remaining: 0 });
       }
+    };
+
+    const cached = queryClient.getQueryData<any>(cacheKey);
+    if (cached) {
+      applyBalances(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    try {
+      const query = new URLSearchParams({
+        page: currentPage.toString(),
+        search: debouncedSearch,
+        class_id: filterClassId.toString(),
+        section_id: filterSectionId.toString(),
+        status: filterStatus,
+        month: monthStr
+      }).toString();
+
+      const resBalances = await fetch(`${API}/fees/balances?${query}`, { headers: getAuthHeaders() });
+      const balancesData = await resBalances.json();
+      queryClient.setQueryData(cacheKey, balancesData);
+      applyBalances(balancesData);
     } catch {
       // ignore
     } finally {
       setLoading(false);
     }
-  }, [monthStr, currentPage, debouncedSearch, filterClassId, filterSectionId, filterStatus]);
+  }, [monthStr, currentPage, debouncedSearch, filterClassId, filterSectionId, filterStatus, queryClient]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
