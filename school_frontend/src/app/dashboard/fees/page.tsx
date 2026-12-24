@@ -403,6 +403,197 @@ function UpdateFeeModal({
 
 
 // ─── Fee Follow Up Modal ───────────────────────────────────────────────────────
+function AddFineModal({
+  student,
+  onClose,
+  onSaved,
+}: {
+  student: Student;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [title, setTitle] = useState("Fine");
+  const [amount, setAmount] = useState("");
+  const [paymentOption, setPaymentOption] = useState<"bill_to_voucher" | "pay_now">("bill_to_voucher");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numericAmount = parseFloat(amount);
+    if (!title.trim()) {
+      setError("Please enter a fine title or reason.");
+      return;
+    }
+    if (isNaN(numericAmount) || numericAmount <= 0) {
+      setError("Please enter a valid amount greater than 0.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch(`${API}/extra-charges/issue`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          student_ids: [student.id],
+          title: title.trim(),
+          category: "fine",
+          charge_type: "ad_hoc",
+          unit_price: numericAmount,
+          quantity: 1,
+          payment_option: paymentOption,
+          payment_method: paymentOption === "pay_now" ? "cash" : "voucher",
+          notes: notes.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to add fine.");
+      }
+      onSaved();
+      onClose();
+    } catch (err: any) {
+      setError(err.message || "Failed to add fine.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div
+        className="absolute inset-0 bg-black/50 backdrop-blur-xs"
+        onClick={() => !saving && onClose()}
+      />
+      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-rose-200 overflow-hidden z-10">
+        <div className="bg-rose-600 text-white px-6 py-4 flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-bold">Add Fines (Extra Charge)</h3>
+            <p className="text-xs text-rose-100 mt-0.5">
+              {student.name} {student.father_name ? `(${student.father_name})` : ""}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="text-white/80 hover:text-white text-xl font-bold leading-none cursor-pointer"
+          >
+            ×
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg p-3">
+            This charge applies <strong>only to {student.name}</strong> and is recorded under{" "}
+            <strong>Extra Charges</strong> (not school tuition fee earnings).
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg p-3 font-medium">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+              Fine Title / Reason
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Late Fee Fine, Discipline Fine, Damage Charge"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+              Amount (Rs)
+            </label>
+            <input
+              type="number"
+              min="1"
+              step="any"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="e.g., 500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+              Payment Option
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPaymentOption("bill_to_voucher")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                  paymentOption === "bill_to_voucher"
+                    ? "bg-rose-50 border-rose-600 text-rose-700"
+                    : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                Bill to Voucher
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentOption("pay_now")}
+                className={`px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                  paymentOption === "pay_now"
+                    ? "bg-emerald-50 border-emerald-600 text-emerald-700"
+                    : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                Paid Now (Cash)
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+              Notes (Optional)
+            </label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={2}
+              placeholder="Optional details about this fine..."
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="px-4 py-2 rounded-lg text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 transition cursor-pointer"
+            >
+              {saving ? "Saving..." : "Add Fine"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function FeeFollowUpModal({ student, onClose }: { student: Student; onClose: () => void }) {
   const [promiseDate, setPromiseDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [comments, setComments] = useState("");
@@ -892,6 +1083,7 @@ export default function FeesPage() {
   const [editingPayment, setEditingPayment] = useState<FeePayment | null>(null);
   const [updateFeeTarget, setUpdateFeeTarget] = useState<Student | null>(null);
   const [followUpTarget, setFollowUpTarget] = useState<Student | null>(null);
+  const [fineTarget, setFineTarget] = useState<Student | null>(null);
 
   const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
   const [isSendingBulk, setIsSendingBulk] = useState(false);
@@ -1562,6 +1754,20 @@ export default function FeesPage() {
                                   </span>
                                   <span>Add Follow Up</span>
                                 </button>
+
+                                {/* 5. Add Fines (Extra Charge for this student only) */}
+                                <button
+                                  onClick={() => {
+                                    setOpenDropdownId(null);
+                                    setFineTarget(s);
+                                  }}
+                                  className="w-full px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition flex items-center gap-2 cursor-pointer"
+                                >
+                                  <span className="w-5 h-5 rounded bg-rose-100 text-rose-700 flex items-center justify-center text-[11px] font-bold">
+                                    !
+                                  </span>
+                                  <span>Add Fines</span>
+                                </button>
                               </div>
                             )}
                           </div>
@@ -1786,6 +1992,17 @@ export default function FeesPage() {
         <FeeFollowUpModal
           student={followUpTarget}
           onClose={() => setFollowUpTarget(null)}
+        />
+      )}
+
+      {fineTarget && (
+        <AddFineModal
+          student={fineTarget}
+          onClose={() => setFineTarget(null)}
+          onSaved={() => {
+            showToast("Fine added to student's extra charges.");
+            fetchData();
+          }}
         />
       )}
 

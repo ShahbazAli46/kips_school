@@ -1520,7 +1520,7 @@ class ResultController extends Controller
     {
         $validated = $request->validate([
             'academy_class_id' => 'required|exists:classes,id',
-            'test_type' => 'nullable|string|in:all,class_test,academy_series',
+            'test_type' => 'nullable|string|in:all,class_test,school_test,academy_series',
             'section_id' => 'nullable',
             'gender' => 'nullable|string',
             'subject_id' => 'nullable',

@@ -16,6 +16,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
 const TEST_TYPE_OPTIONS = [
   { label: "All Test Types", value: "all" },
+  { label: "School Test", value: "school_test" },
   { label: "Class Test", value: "class_test" },
   { label: "Academy Series", value: "academy_series" },
 ];
