@@ -437,7 +437,7 @@ function AddFineModal({
     try {
       const res = await fetch(`${API}/extra-charges/issue`, {
         method: "POST",
-        headers: authHeaders(),
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           student_ids: [student.id],
           title: title.trim(),
