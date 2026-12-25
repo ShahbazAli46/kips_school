@@ -175,6 +175,19 @@ class FeePaymentController extends Controller
         $academicTotal = (float) collect($academicAllocations)->sum('amount') + max(0, $remainingPayment);
         $payment = null;
         if ($academicTotal > 0) {
+            // Prevent accidental duplicate submissions (double-click or two staff at once)
+            $recentDuplicate = FeePayment::where('student_id', $data['student_id'])
+                ->where('month', $data['month'])
+                ->where('amount_paid', $academicTotal)
+                ->where('created_at', '>=', now()->subSeconds(10))
+                ->exists();
+
+            if ($recentDuplicate) {
+                return response()->json([
+                    'message' => 'A matching payment was just recorded for this student. Please refresh before submitting again.',
+                ], 409);
+            }
+
             $payment = FeePayment::create([
                 'student_id'      => $data['student_id'],
                 'month'           => $data['month'],

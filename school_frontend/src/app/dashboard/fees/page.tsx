@@ -1204,6 +1204,11 @@ export default function FeesPage() {
     }
   }, [monthStr, currentPage, debouncedSearch, filterClassId, filterSectionId, filterStatus, queryClient]);
 
+  const invalidateAndRefresh = useCallback(() => {
+    queryClient.removeQueries({ queryKey: ["fees-balances"] });
+    fetchData();
+  }, [queryClient, fetchData]);
+
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);

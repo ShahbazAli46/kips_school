@@ -11,7 +11,7 @@ export default function StoreProvider({ children }: { children: React.ReactNode 
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 2 * 60 * 1000, // 2 minutes: instant Back navigation with zero spinner
+            staleTime: 0,             // Always refresh silently in background while showing cached data instantly
             gcTime: 10 * 60 * 1000,   // 10 minutes kept in memory
             refetchOnWindowFocus: false,
             retry: 1,
