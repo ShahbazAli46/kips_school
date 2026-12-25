@@ -119,9 +119,13 @@ class FeeArrears
         $credit = max(0, $cash + $discount - $cashAllocatedToNonTuition) + $importedTuitionPaid;
         $creditTotal = $credit + $oneTimePaid;
 
-        $total = max(0, $tuitionDue + $oneTimeDue - $creditTotal);
+        // Keep advance tuition credit separate from unpaid extra charges/fines/trips,
+        // so an unpaid extra charge always shows up as payable in the current month
+        // instead of being swallowed by future months' advance tuition.
         $outstanding = (float) $filtered->sum('balance_amount');
-        $monthsPayable = max(0, $total - $outstanding);
+        $tuitionCreditApplied = min($credit, $tuitionDue);
+        $monthsPayable = max(0, $tuitionDue - $tuitionCreditApplied);
+        $total = $monthsPayable + $outstanding;
 
         // Distribute the tuition credit over months, earliest first (same order the
         // ledger statement applies), so month labels always sum to $monthsPayable.
